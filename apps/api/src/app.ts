@@ -4,6 +4,7 @@ import { ZodError } from "zod";
 import { HttpError, identity, signIn, signOut } from "./auth.js";
 import { courier, demoCourier } from "./courier.js";
 import { log } from "./db.js";
+import { ask } from "./policy.js";
 import {
   decide,
   detail,
@@ -73,6 +74,9 @@ app.post("/api/returns/:id/demo-courier", async (req, res) => {
 });
 app.get("/api/support/summary", async (req, res) => {
   res.json(await summary((await identity(req, "support")).store));
+});
+app.post("/api/policy/ask", async (req, res) => {
+  res.json(await ask(await identity(req), req.body));
 });
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "Endpoint not found." });

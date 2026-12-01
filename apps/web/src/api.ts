@@ -42,6 +42,11 @@ export type Detail = Case & {
     created_at: string;
   }[];
 };
+export type Answer = {
+  answer: string;
+  notice: string | null;
+  citations: { section: string; body: string; version: number }[];
+};
 type Page = { items: Case[]; nextCursor: string | null };
 type Summary = Record<
   "review" | "pending" | "delayed" | "failed" | "completed",
@@ -114,6 +119,9 @@ export const api = createApi({
     summary: build.query<Summary, void>({
       query: () => "/support/summary",
       providesTags: ["Returns"],
+    }),
+    ask: build.mutation<Answer, { question: string; returnId?: string }>({
+      query: (body) => ({ url: "/policy/ask", method: "POST", body }),
     }),
   }),
 });

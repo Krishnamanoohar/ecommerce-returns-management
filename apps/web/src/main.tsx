@@ -404,6 +404,52 @@ function Queue({
     </>
   );
 }
+function Policy({ id }: { id?: string }) {
+  const [ask, { data, error, isLoading }] = api.useAskMutation();
+  return (
+    <Panel>
+      <h2>Policy Assistant</h2>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const question = String(
+            new FormData(e.currentTarget).get("question"),
+          );
+          void ask({ question, returnId: id });
+        }}
+      >
+        <label>
+          Policy question
+          <input
+            name="question"
+            minLength={3}
+            maxLength={500}
+            required
+            placeholder="e.g. What is the return window?"
+          />
+        </label>
+        <button disabled={isLoading}>
+          {isLoading ? "Looking up policy…" : "Ask policy"}
+        </button>
+      </form>
+      <ErrorBox error={error} />
+      {data && (
+        <div aria-live="polite" className="policy-answer">
+          <p>{data.answer}</p>
+          {data.notice && <p className="muted">{data.notice}</p>}
+          {data.citations.map((item) => (
+            <details key={item.section}>
+              <summary>
+                Policy v{item.version} · {item.section}
+              </summary>
+              <p>{item.body}</p>
+            </details>
+          ))}
+        </div>
+      )}
+    </Panel>
+  );
+}
 function ReturnDetails({
   user,
   id,
@@ -469,6 +515,7 @@ function ReturnDetails({
                   ))}
                 </ol>
               </Panel>
+              <Policy id={id} />
             </div>
             <div>
               <Panel>
