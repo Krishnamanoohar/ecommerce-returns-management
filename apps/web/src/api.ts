@@ -31,6 +31,7 @@ export type Case = {
   created_at: string;
   due_at: string;
   policy_version: number;
+  risk_score: number | null;
 };
 export type Detail = Case & {
   provider_ref: string | null;

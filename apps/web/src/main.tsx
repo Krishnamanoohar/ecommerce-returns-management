@@ -349,6 +349,7 @@ function Queue({
                   <th>Item / Order</th>
                   <th>Return status</th>
                   <th>Refund status</th>
+                  {support && <th>Advisory delay risk</th>}
                   <th>Refund amount</th>
                 </tr>
               </thead>
@@ -375,6 +376,14 @@ function Queue({
                     <td>
                       <Badge state={refundState(row)} />
                     </td>
+                    {support && (
+                      <td>
+                        {row.risk_score === null ||
+                        row.refund_state !== "pending"
+                          ? "Not scored"
+                          : Math.round(row.risk_score * 100) + "%"}
+                      </td>
+                    )}
                     <td>{money(row.amount, row.currency)}</td>
                   </tr>
                 ))}
