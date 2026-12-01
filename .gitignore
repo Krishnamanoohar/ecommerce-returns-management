@@ -1,0 +1,14 @@
+node_modules/
+.env
+dist/
+playwright-report/
+test-results/
+.venv/
+__pycache__/
+ml/refund-delay/output/
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+.env.*
+!.env.example
