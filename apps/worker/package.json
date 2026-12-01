@@ -1,0 +1,5 @@
+{
+    "name": "@returns/worker",
+    "private": true,
+    "type": "module"
+}
