@@ -1,0 +1,185 @@
+openapi: 3.1.0
+info: {title: Returns Desk API, version: 1.0.0}
+servers: [{url: /api}]
+security: [{session: []}]
+paths:
+  /session:
+    post:
+      security: []
+      summary: Sign into a store membership
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [store, email, password]
+              properties:
+                store: {type: string}
+                email: {type: string, format: email}
+                password: {type: string, format: password}
+      responses:
+        '200': {description: Session identity and HTTP-only session cookie}
+        '401': {$ref: '#/components/responses/Error'}
+    get:
+      summary: Read the current session
+      responses:
+        '200': {description: Session identity and demo flag}
+        '401': {$ref: '#/components/responses/Error'}
+    delete:
+      summary: End the current session
+      responses:
+        '204': {description: Session cleared}
+  /orders:
+    get:
+      summary: List the signed-in customer's orders
+      responses:
+        '200': {description: Order list}
+  /orders/{orderId}:
+    parameters:
+      - {name: orderId, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Read owned order items and remaining quantities
+      responses:
+        '200': {description: Order and items}
+        '404': {$ref: '#/components/responses/Error'}
+  /returns:
+    get:
+      summary: List owned returns or the support store queue
+      parameters:
+        - name: state
+          in: query
+          schema: {enum: [review, approved, picked_up, received, rejected, cancelled]}
+        - name: refund
+          in: query
+          schema: {enum: [none, pending, delayed, failed, completed]}
+        - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: One page of returns
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Return'}}
+                  nextCursor: {type: [string, 'null']}
+    post:
+      summary: Reserve item quantity and create a return
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderId, itemId, quantity, reason]
+              properties:
+                orderId: {type: string}
+                itemId: {type: string}
+                quantity: {type: integer, minimum: 1}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '201':
+          description: Return created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Return'}
+        '409': {$ref: '#/components/responses/Error'}
+  /returns/{id}:
+    parameters: [{$ref: '#/components/parameters/ReturnId'}]
+    get:
+      summary: Read return, refund, and ordered audit events
+      responses:
+        '200': {description: Return with timeline}
+        '404': {$ref: '#/components/responses/Error'}
+  /returns/{id}/decision:
+    parameters: [{$ref: '#/components/parameters/ReturnId'}]
+    post:
+      summary: Approve or reject a review as support, or cancel an eligible return
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: {enum: [approve, reject, cancel]}
+                note: {type: string, maxLength: 1000}
+      responses:
+        '200': {description: Decision accepted}
+        '409': {$ref: '#/components/responses/Error'}
+  /returns/{id}/demo-courier:
+    parameters: [{$ref: '#/components/parameters/ReturnId'}]
+    post:
+      summary: Send a signed callback from the local support simulator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind]
+              properties:
+                kind: {enum: [pickup, receipt]}
+                eventId: {type: string}
+      responses:
+        '200': {description: Event ID, outcome and duplicate flag}
+        '404': {$ref: '#/components/responses/Error'}
+  /courier/{integration}:
+    parameters:
+      - {name: integration, in: path, required: true, schema: {type: string}}
+    post:
+      security: [{courierSignature: []}]
+      summary: Deliver a courier event using HMAC-SHA256 of integration ID, newline and raw JSON
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [eventId, returnId, kind]
+              properties:
+                eventId: {type: string}
+                returnId: {type: string, format: uuid}
+                kind: {enum: [pickup, receipt]}
+      responses:
+        '200': {description: Outcome and duplicate flag}
+        '401': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /support/summary:
+    get:
+      summary: Support-only counts for the signed-in store
+      responses:
+        '200': {description: Review, pending, delayed, failed and completed counts}
+        '403': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: returns_session}
+    courierSignature: {type: apiKey, in: header, name: x-courier-signature}
+  parameters:
+    ReturnId: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+  responses:
+    Error:
+      description: Request could not be completed
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: {type: string}
+              remaining: {type: integer}
+  schemas:
+    Return:
+      type: object
+      required: [id, quantity, amount, currency, state, refund_state]
+      properties:
+        id: {type: string, format: uuid}
+        quantity: {type: integer}
+        amount: {type: string, description: Integer minor units serialized as a decimal string}
+        currency: {type: string}
+        state: {enum: [review, approved, picked_up, received, rejected, cancelled]}
+        refund_state: {enum: [none, pending, failed, completed]}
