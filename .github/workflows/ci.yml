@@ -1,0 +1,22 @@
+name: Verify
+on: [push, pull_request]
+jobs:
+  local-stack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - run: npm ci
+      - run: cp .env.example .env
+      - run: docker compose -f infra/compose.yaml up -d --wait
+      - run: npm run migrate && npm run seed && npm run queue:init
+      - run: npx playwright install --with-deps chromium
+      - run: npm run verify
+      - run: pip install -r ml/refund-delay/requirements.txt
+      - run: python ml/refund-delay/pipeline.py train
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: {name: browser-results, path: test-results/}
